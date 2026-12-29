@@ -1,6 +1,6 @@
 from sys import argv
 from os import listdir, mkdir, path
-from svgcolorreplacer import search_and_replace
+from svgcolorreplacer import read_svg, search_and_replace
 from base64 import b64encode
 from uuid import uuid4
 
@@ -41,8 +41,7 @@ if __name__ == "__main__":
     for input_filename in listdir(input_file_path):
         if input_filename.endswith(".svg"):
             #   Read file to string
-            with open(f"{input_file_path}{input_filename}", "r", encoding="utf-8") as svg_file:
-                svg_string = svg_file.read()
+            svg_string = read_svg(path.join(input_file_path, input_filename))
             #   Replace color in string
             new_svg_string = search_and_replace(svg_string, color)
             title = path.splitext(input_filename)[0]

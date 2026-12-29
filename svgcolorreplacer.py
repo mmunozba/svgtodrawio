@@ -1,19 +1,39 @@
 from os import listdir, mkdir, path
 from sys import argv
+from pathlib import Path
+from warnings import warn
+from xml.dom.minidom import parseString
 
-# Adds CSS color fill to svg
+
+def read_svg(filename):
+    data = Path(filename).read_bytes()
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # Some Windows exports declare UTF-8 but contain single-byte accents.
+        warn(f"{filename} is not UTF-8, trying Windows-1252")
+        return data.decode("cp1252")
+
+
 def search_and_replace(svg_string, color):
-    # Find first > after <svg
-    first_close_bracket_position = svg_string.find(">")
-    # Add style css style
-    css_style = '<style type="text/css">.iconincolor{fill:' + color + ';}</style>'
+    with parseString(svg_string) as document:
+        root = document.documentElement
+        paths = root.getElementsByTagNameNS("*", "path")
+        if not paths:
+            raise ValueError("Expected an SVG containing a path")
 
-    new_svg_string = svg_string[:first_close_bracket_position+1] + css_style + svg_string[first_close_bracket_position+1:]
-    # Find <path
-    path_position = new_svg_string.find("<path")
-    class_string = f' class="iconincolor"'
-    final_svg_string = new_svg_string[:path_position+5] + class_string + new_svg_string[path_position+5:]
-    return final_svg_string
+        first_path = paths[0]
+        classes = first_path.getAttribute("class").split()
+        if "iconincolor" not in classes:
+            classes.append("iconincolor")
+        first_path.setAttribute("class", " ".join(classes))
+
+        style = document.createElement("style")
+        style.setAttribute("type", "text/css")
+        style.appendChild(document.createTextNode(".iconincolor{fill:" + color + ";}"))
+        root.appendChild(style)
+        return root.toxml()
+
 
 if __name__ == "__main__":
     # Check if input arguments are present
@@ -38,8 +58,7 @@ if __name__ == "__main__":
     for input_filename in listdir(input_file_path):
         if input_filename.endswith(".svg"):
             #   Read file to string
-            with open(f"{input_file_path}{input_filename}", "r", encoding="utf-8") as svg_file:
-                svg_string = svg_file.read()
+            svg_string = read_svg(path.join(input_file_path, input_filename))
             #   Replace color in string
             new_svg_string = search_and_replace(svg_string, color)
             #   Save string to new file
